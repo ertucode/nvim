@@ -90,8 +90,8 @@ user_domain="gui/$(/usr/bin/id -u)"
 // run 'make create-karabiner' after update
 // prettier-ignore
 const manipulators = [
-    brightness("down_arrow", "decrease", 122),
-    brightness("up_arrow", "increase", 120),
+    brightness("decrease"),
+    brightness("increase"),
     {
       type: "basic",
       from: {
@@ -139,6 +139,7 @@ const manipulators = [
     c("t", ["option", "left_control"], "~/.local/bin/macos-utils tmux-dev"),
     c("4", ["option", "left_control"], "~/.local/bin/macos-utils tmux"),
     c("a", ["option", "left_control"], "open -a 'Pixel 8 Emulator'"),
+    c("x", ["option"], "~/.config/nvim/scripts/focus-timer.swift toggle"),
     ...sharedClipboardManipulators,
     c("k", ["command", "shift", "control"], `/bin/sh ${refreshSharedConfigsScriptPath}`),
 mouseJiggler()
@@ -162,18 +163,15 @@ function mouseJiggler() {
   };
 }
 
-function brightness(
-  key: "down_arrow" | "up_arrow",
-  action: "decrease" | "increase",
-  systemKeyCode: 122 | 120,
-) {
+function brightness(action: "decrease" | "increase") {
+  const systemKeyCode = action === "decrease" ? 122 : 120;
   const openDimmer = `/usr/bin/open -g 'macos-dimmer://start-${action}' 2>/dev/null`;
   const changeSystemBrightness = `/usr/bin/osascript -e 'tell application "System Events" to key code ${systemKeyCode} using {option down, shift down}'`;
 
   return {
     from: {
-      key_code: key,
-      modifiers: { mandatory: ["fn"] },
+      key_code: action === "decrease" ? "f1" : "f2",
+      modifiers: { mandatory: ["command"] },
     },
     to: [{ shell_command: `${openDimmer} || ${changeSystemBrightness}` }],
     to_after_key_up: [
