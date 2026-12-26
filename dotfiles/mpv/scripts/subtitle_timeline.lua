@@ -643,8 +643,22 @@ local function rebuild_timeline()
     schedule_thumbnails()
 end
 
+local function decode_file_url(path)
+    if not path or not path:match("^file://") then
+        return path
+    end
+    local decoded = path:gsub("^file://[^/]*", "")
+    return (decoded:gsub("%%(%x%x)", function(hex)
+        return string.char(tonumber(hex, 16))
+    end))
+end
+
 local function normalize_path(path)
-    if not path or path == "" or path:match("^%a[%w+.-]*://") or path:match("^[/\\]") then
+    if not path or path == "" then
+        return path
+    end
+    path = decode_file_url(path)
+    if path:match("^%a[%w+.-]*://") or path:match("^[/\\]") then
         return path
     end
     local working_directory = mp.get_property("working-directory")

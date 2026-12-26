@@ -28,6 +28,7 @@ macos-utils processes
 macos-utils tmux
 macos-utils wifi
 macos-utils wifi-best
+macos-utils android
 macos-utils tmux-dev
 macos-utils game-on
 macos-utils game-auto

@@ -10,7 +10,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::process::Command;
 
-use panes::{general, processes, tmux, wifi};
+use panes::{android, general, processes, tmux, wifi};
 use rune::{AppSpec, Cx, El, col, icon, row, text};
 use rune_theme_opencode::icons;
 
@@ -25,6 +25,7 @@ enum Pane {
     Processes,
     Tmux,
     Wifi,
+    Android,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +38,7 @@ enum Route {
     TmuxDev,
     Wifi,
     WifiBest,
+    Android,
     GameOn,
     GameAuto,
 }
@@ -52,6 +54,7 @@ impl Route {
             "tmux-dev" | "tmux-on" => Some(Self::TmuxDev),
             "wifi" | "wi-fi" => Some(Self::Wifi),
             "wifi-best" | "wifi-strongest" => Some(Self::WifiBest),
+            "android" | "adb" | "phone" => Some(Self::Android),
             "game-on" => Some(Self::GameOn),
             "game-auto" => Some(Self::GameAuto),
             _ => None,
@@ -68,6 +71,7 @@ impl Route {
             Self::TmuxDev => "tmux-dev",
             Self::Wifi => "wifi",
             Self::WifiBest => "wifi-best",
+            Self::Android => "android",
             Self::GameOn => "game-on",
             Self::GameAuto => "game-auto",
         }
@@ -80,6 +84,8 @@ pub(crate) struct AppState {
     pub(crate) processes: processes::State,
     pub(crate) tmux: tmux::State,
     pub(crate) wifi: wifi::State,
+    pub(crate) android: android::State,
+    pub(crate) images: Option<rune::ImageCache>,
     pub(crate) status: Option<(String, bool)>,
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
@@ -92,6 +98,8 @@ impl AppState {
             processes: processes::State::default(),
             tmux: tmux::State::default(),
             wifi: wifi::State::default(),
+            android: android::State::default(),
+            images: None,
             status: None,
             handle,
         };
@@ -134,6 +142,7 @@ impl AppState {
                     wifi::connect_strongest(self, true);
                 }
             }
+            Route::Android => self.select_pane(Pane::Android),
             Route::GameOn => {
                 self.pane = Pane::General;
                 self.status = set_game_mode(true).err().map(|error| (error, true));
@@ -163,6 +172,7 @@ impl AppState {
             Pane::Wifi => {
                 self.status = self.wifi.refresh().err().map(|error| (error, true));
             }
+            Pane::Android => android::refresh(self),
             Pane::Processes => {}
         }
     }
@@ -233,7 +243,8 @@ fn send_to_running(route: Route) -> bool {
     stream.write_all(route.command().as_bytes()).is_ok()
 }
 
-fn setup(state: &mut AppState, _: rune::Waker) {
+fn setup(state: &mut AppState, waker: rune::Waker) {
+    state.images = Some(rune::ImageCache::new(waker));
     let Some(handle) = state.handle.clone() else {
         return;
     };
@@ -276,18 +287,21 @@ fn setup(state: &mut AppState, _: rune::Waker) {
 
 fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     let k = rune_theme_opencode::kit(cx.system_dark());
-    let hair = 1.0 / cx.env().scale;
+    let scale = cx.env().scale;
+    let hair = 1.0 / scale;
     let title = match state.pane {
         Pane::General => "General",
         Pane::Processes => "Processes",
         Pane::Tmux => "tmux",
         Pane::Wifi => "Wi-Fi",
+        Pane::Android => "Android",
     };
     let body = match state.pane {
         Pane::General => general::view(state, k, hair),
         Pane::Processes => processes::view(state, k, hair),
         Pane::Tmux => tmux::view(state, k, hair),
         Pane::Wifi => wifi::view(state, k, hair),
+        Pane::Android => android::view(state, k, hair, scale),
     };
     let panel = col()
         .key("panel")
@@ -372,6 +386,13 @@ fn sidebar(state: &AppState, k: &'static rune_kit::Kit) -> El {
             state.pane == Pane::Wifi,
             Pane::Wifi,
         ))
+        .child(nav_item(
+            k,
+            "Android",
+            &icons::FILE_TREE,
+            state.pane == Pane::Android,
+            Pane::Android,
+        ))
 }
 
 fn nav_item(
@@ -440,6 +461,7 @@ fn on_reopen(state: &mut AppState, _: bool, _: &mut rune::Tx) -> bool {
         Pane::Wifi => {
             state.status = state.wifi.refresh().err().map(|error| (error, true));
         }
+        Pane::Android => android::refresh(state),
     }
     false
 }
@@ -498,6 +520,8 @@ mod tests {
             processes: processes::State::default(),
             tmux: tmux::State::default(),
             wifi: wifi::State::default(),
+            android: android::State::default(),
+            images: None,
             status: Some(("Keep this status".to_owned(), false)),
             handle: None,
         };
