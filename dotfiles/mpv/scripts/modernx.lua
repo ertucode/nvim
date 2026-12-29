@@ -3247,21 +3247,23 @@ local function layout()
     end
 
     -- Time
-    local remsec = mp.get_property_number("playtime-remaining", 0)
     local possec = mp.get_property_number("playback-time", 0)
     local dur = mp.get_property_number("duration", 0)
 
-    local show_hours = possec >= 3600 or user_opts.time_format ~= "dynamic"
+    local show_hours = dur >= 3600 or possec >= 3600 or user_opts.time_format ~= "dynamic"
+    local time_unit = user_opts.time_font_size * 0.55
     lo = add_layout("tc_left")
-    local left_time_w = 35 + (state.tc_ms and 30 or 0) + (show_hours and 20 or 0)
+    local left_time_chars = (show_hours and 8 or 5) + (state.tc_ms and 4 or 0)
+    local left_time_w = math.ceil(left_time_chars * time_unit) + 2
     local time_x = 175
     lo.geometry = { x = time_x, y = refY - 20, an = 4, w = left_time_w, h = 20 }
     lo.style = osc_styles.time
 
-    local show_remhours = (state.tc_right_rem and remsec >= 3600) or (not state.tc_right_rem and dur >= 3600) or
-        user_opts.time_format ~= "dynamic"
+    -- Include the separator and optional minus/live suffix so the right
+    -- timestamp also fits when the duration includes hours.
     lo = add_layout("tc_right")
-    local right_time_w = 35 + (state.tc_ms and 30 or 0) + (show_remhours and 25 or 0)
+    local right_time_chars = 3 + 1 + (show_hours and 8 or 5) + (state.tc_ms and 4 or 0) + (state.is_live and 7 or 0)
+    local right_time_w = math.ceil(right_time_chars * time_unit) + 2
     lo.geometry = {
         x = time_x + left_time_w,
         y = refY - 20,
@@ -4135,8 +4137,9 @@ local function osc_init()
         local whole_seconds = math.floor(seconds % 60)
         local milliseconds = state.tc_ms and math.floor((seconds % 1) * 1000) or nil
 
-        -- Always show HH:MM:SS if user_opts.time_format is "fixed"
-        local force_hours = user_opts.time_format == "fixed"
+        -- Keep both timestamps in HH:MM:SS for hour-long media so the time
+        -- display does not change width partway through playback.
+        local force_hours = user_opts.time_format == "fixed" or mp.get_property_number("duration", 0) >= 3600
 
         -- Format string templates
         local format_with_ms = (hours > 0 or force_hours) and "%02d:%02d:%02d.%03d" or "%02d:%02d.%03d"

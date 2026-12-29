@@ -383,6 +383,16 @@ local function render_menu()
         local slot_x = row_x
         local slot_right = slot_x + thumbnail_width
         local rows_bottom = row_y + row_count * row_height
+        local timestamp_x = row_x + thumbnail_width + 14
+        local timestamp_chars = 5
+        for _, cue in ipairs(cues) do
+            local length = #format_time(cue.start)
+            if length > timestamp_chars then
+                timestamp_chars = length
+            end
+        end
+        local timestamp_width = math.max(78, math.ceil(timestamp_chars * 22 * 0.58) + 8)
+        local text_x = timestamp_x + timestamp_width
         table.insert(parts, 1, rectangle(0, 0, osd_width, row_y, "101010", "08"))
         parts[#parts + 1] = rectangle(0, rows_bottom, osd_width, osd_height - rows_bottom, "101010", "08")
         parts[#parts + 1] = rectangle(slot_right, row_y, osd_width - slot_right, rows_bottom - row_y, "101010", "08")
@@ -410,14 +420,14 @@ local function render_menu()
             )
             parts[#parts + 1] = string.format(
                 "{\\an7\\pos(%d,%d)\\fs22\\b1\\1c&H%s&}%s",
-                row_x + thumbnail_width + 14,
+                timestamp_x,
                 y + 23,
                 time_color,
                 format_time(cues[index].start)
             )
             parts[#parts + 1] = string.format(
                 "{\\an7\\pos(%d,%d)\\fs%d\\b0\\1c&H%s&}%s",
-                row_x + thumbnail_width + 92,
+                text_x,
                 text_y,
                 font_size,
                 text_color,
